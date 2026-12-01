@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+*.log
+.vite/
+# dist/ is committed on purpose: it is the ready-to-open offline build.
