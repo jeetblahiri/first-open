@@ -40,12 +40,16 @@ export const ARTIFACTS: { key: ArtifactKey; label: string; band: string; color: 
   { key: 'mains', label: 'Mains 50 Hz', band: '50 Hz line', color: 'var(--s1)' },
 ];
 
+/** Power-spectrum shape of the simulated background (arbitrary units). */
+export const NEURAL_SPEC = (f: number) => 0.9 * pink(1.7, 1.5)(f) + 0.035 * peak(10, 1.1)(f) + 0.006 * peak(5.5, 1.2)(f) + 0.0012 * peak(19, 3)(f);
 let cachedNeural: Float64Array | null = null;
 /** ~20 µV RMS background with a 10 Hz alpha peak and a 1/f slope. */
 export function neuralLoop() {
-  if (!cachedNeural) cachedNeural = spectralSynth(LOOP_N, FS, f => 0.9 * pink(1.7, 1.5)(f) + 0.035 * peak(10, 1.1)(f) + 0.006 * peak(5.5, 1.2)(f) + 0.0012 * peak(19, 3)(f), 11, 20);
+  if (!cachedNeural) cachedNeural = spectralSynth(LOOP_N, FS, NEURAL_SPEC, 11, 20);
   return cachedNeural;
 }
+/** One blink: positive frontal deflection, ~120 µV, fast rise / slower fall (d in seconds from the peak). */
+export const blinkPulse = (d: number) => { const s = d < 0 ? 0.085 : 0.16; return 120 * Math.exp(-(d * d) / (2 * s * s)); };
 
 const cachedArt = new Map<ArtifactKey, Float64Array>();
 export function artifactLoop(key: ArtifactKey) {
@@ -58,7 +62,7 @@ export function artifactLoop(key: ArtifactKey) {
     const events = [1.2, 4.7, 6.1, 10.3, 13.6];
     for (let i = 0; i < LOOP_N; i++) {
       let v = 0;
-      for (const e of events) { const d = t(i) - e, s = d < 0 ? 0.085 : 0.16; v += 120 * Math.exp(-(d * d) / (2 * s * s)); }
+      for (const e of events) v += blinkPulse(t(i) - e);
       a[i] = v;
     }
   } else if (key === 'muscle') {

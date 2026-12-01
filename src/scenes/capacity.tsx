@@ -3,8 +3,8 @@ import type { SceneProps } from '../deck/types';
 import { CanvasView, Fig, Legend, Seg, Slider, Stat, Tip, Toggle, hline, label, localPoint, trace, useColors, useTween } from '../components/ui';
 import { XAxis, YAxis, Dot } from '../components/chart';
 import sweepRaw from '../data/femto-sweep.json';
-import { butterHP, fftFilter, linScale, logScale, fmtInt, fmtCompact } from '../lib/dsp';
-import { spectralSynth, pink, peak } from '../lib/eeg';
+import { TAU, butterHP, fftFilter, linScale, logScale, fmtInt, fmtCompact, pearson, power } from '../lib/dsp';
+import { spectralSynth, pink, peak, neuralLoop, artifactLoop, snrScale, blinkPulse, NEURAL_SPEC, FS as WFS } from '../lib/eeg';
 
 type Model = { p: number; a: string; ch: number; g: number; s: number; cc: [number, number]; rrmse: [number, number]; sdr: [number, number] };
 const SWEEP = sweepRaw as Model[];
@@ -80,6 +80,157 @@ export function FemtoSweep({ beat }: SceneProps) {
       {beat === 3 && <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
         {TABLE.map(p => { const m = SWEEP.find(q => q.p === p)!; return <Stat key={p} hl={p === 2561} v={<span className="tnum">{m.cc[0].toFixed(4)}</span>} l={<><b>{fmtInt(p)}</b> params{p === 2561 ? ' · FemtoEOGClean' : ''}</>} s={`${m.a} · ch ${m.ch} · g ${m.g} · s ${m.s} · BCI-IV ${m.cc[1].toFixed(4)}`} />; })}
       </div>}
+    </Fig>
+  );
+}
+
+/* ================================================================== wiener */
+// Single-channel oracle Wiener filter for the simulated blink and its best L-tap FIR.
+// Spectra are analytic (the synthesis spectrum of the background and |P(f)|² of one
+// blink pulse), each scaled to the measured power of the simulated signal.
+const WG_DF = 0.0625, WG_NF = Math.round(WFS / 2 / WG_DF) + 1; // 0 … 128 Hz
+const L_SET = [3, 5, 9, 15, 25, 41, 65, 97, 129, 193, 255];
+const KAPPA = 16;
+type WienerBase = { Sss: Float64Array; Sbb: Float64Array; s: Float64Array; b: Float64Array };
+let wienerBase: WienerBase | null = null;
+const trapW = (k: number) => (k === 0 || k === WG_NF - 1 ? 0.5 : 1);
+function getWienerBase(): WienerBase {
+  if (wienerBase) return wienerBase;
+  const s = neuralLoop(), b = artifactLoop('blink');
+  const Sss = new Float64Array(WG_NF), Sbb = new Float64Array(WG_NF), half = 2 * WFS;
+  for (let k = 0; k < WG_NF; k++) {
+    const f = k * WG_DF;
+    Sss[k] = NEURAL_SPEC(Math.max(f, WG_DF / 2));
+    let re = 0, im = 0;
+    for (let i = -half; i <= half; i++) { const v = blinkPulse(i / WFS), a = (TAU * f * i) / WFS; re += v * Math.cos(a); im -= v * Math.sin(a); }
+    Sbb[k] = re * re + im * im;
+  }
+  const integ = (a: Float64Array) => { let t = 0; for (let k = 0; k < WG_NF; k++) t += a[k] * trapW(k); return t * WG_DF; };
+  const ks = power(s) / integ(Sss), kb = power(b) / integ(Sbb);
+  for (let k = 0; k < WG_NF; k++) { Sss[k] *= ks; Sbb[k] *= kb; }
+  return (wienerBase = { Sss, Sbb, s, b });
+}
+/** Linear interpolation of a 0…128 Hz grid. */
+const at = (a: Float64Array, f: number) => { const x = Math.min(WG_NF - 1, Math.abs(f) / WG_DF), i = Math.floor(x), t = x - i; return i >= WG_NF - 1 ? a[WG_NF - 1] : a[i] * (1 - t) + a[i + 1] * t; };
+/** Truncated ideal impulse response (least-squares-best symmetric L-tap FIR) and its zero-phase response. */
+function firResponse(H: Float64Array, L: number) {
+  const out = new Float64Array(WG_NF);
+  for (let j = 0; j < L; j++) {
+    const n = j - (L - 1) / 2, th = (TAU * WG_DF * n) / WFS, c2 = 2 * Math.cos(th);
+    let c = 1, cp = Math.cos(th), h = 0;
+    for (let k = 0; k < WG_NF; k++) { h += H[k] * c * trapW(k); const nx = c2 * c - cp; cp = c; c = nx; }
+    h *= (2 * WG_DF) / WFS;
+    c = 1; cp = Math.cos(th);
+    for (let k = 0; k < WG_NF; k++) { out[k] += h * c; const nx = c2 * c - cp; cp = c; c = nx; }
+  }
+  return out;
+}
+export function Wiener({ beat }: SceneProps) {
+  const c = useColors();
+  const [snr, setSnr] = useState(-3), [fir, setFir] = useState(false), [L, setL] = useState(129);
+  useEffect(() => {
+    setSnr(beat === 1 ? -7 : -3);
+    setFir(beat >= 2);
+    setL(beat === 2 ? 15 : 129);
+  }, [beat]);
+  const base = useMemo(getWienerBase, []);
+  const k = useMemo(() => snrScale(base.s, base.b, snr), [base, snr]);
+  const H = useMemo(() => { const o = new Float64Array(WG_NF); for (let i = 0; i < WG_NF; i++) o[i] = base.Sss[i] / (base.Sss[i] + k * k * base.Sbb[i]); return o; }, [base, k]);
+  const mix = useMemo(() => { const m = new Float64Array(base.s.length); for (let i = 0; i < m.length; i++) m[i] = base.s[i] + k * base.b[i]; return m; }, [base, k]);
+  const wOut = useMemo(() => fftFilter(mix, WFS, f => at(H, f)), [mix, H]);
+  const HL = useMemo(() => firResponse(H, L), [H, L]);
+  const lOut = useMemo(() => fftFilter(mix, WFS, f => at(HL, f)), [mix, HL]);
+  const curve = useMemo(() => L_SET.map(l => { const R = firResponse(H, l); return { l, cc: pearson(fftFilter(mix, WFS, f => at(R, f)), base.s) }; }), [H, mix, base]);
+  const ccMix = pearson(mix, base.s), ccW = pearson(wOut, base.s), ccL = pearson(lOut, base.s);
+  // 10 → 90 % rise of the gain, and the tap count it implies
+  const f10 = (H.findIndex(v => v >= 0.1) * WG_DF), f90 = (H.findIndex(v => v >= 0.9) * WG_DF), dF = Math.max(WG_DF, f90 - Math.max(0, f10));
+  const out = fir ? lOut : wOut, outCol = fir ? c.s3 : c.accent;
+  const FMAX = 40, X0 = 46;
+  // chart: CC vs L
+  const CW = 330, CH = 210, cx = logScale(3, 255, 44, CW - 14);
+  const ccLo = Math.floor(Math.min(ccMix, ...curve.map(p => p.cc)) * 20) / 20, ccHi = Math.ceil((ccW + 0.01) * 20) / 20;
+  const cy = linScale(ccLo, ccHi, CH - 40, 22);
+  return (
+    <Fig title="Oracle Wiener filter for one channel · blink + background" tag="Simulation · 256 Hz"
+      controls={<>
+        <Slider label="Blink SNR" value={snr} min={-7} max={2} step={0.5} onChange={setSnr} format={v => (v > 0 ? '+' : '') + v.toFixed(1) + ' dB'} />
+        <Toggle on={fir} onChange={setFir} color="var(--s3)">Finite filter</Toggle>
+        <Slider label="L taps" value={L} min={3} max={255} onChange={v => { setL(v); setFir(true); }} />
+      </>}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 330px', gap: 18, flex: 1, minHeight: 0 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 0 }}>
+          <Legend items={[['brain spectrum', 'var(--sig)'], ['blink spectrum', 'var(--s2)'], ['Wiener gain H(f)', 'var(--accent)'], ...(fir ? [[`${L}-tap FIR`, 'var(--s3)'] as [string, string]] : [])]} />
+          <CanvasView deps={[c, H, HL, fir, k]} label="Power spectra and the Wiener gain" style={{ flex: '1.25 1 0' }} draw={(ctx, w, h) => {
+            const x = linScale(0, FMAX, X0, w - 8), gap = 14, h1 = (h - 22 - gap) * 0.45, top2 = h1 + gap, h2 = h - 22 - top2;
+            // spectra (dB)
+            const db = (v: number) => 10 * Math.log10(Math.max(1e-12, v));
+            let mx = -Infinity; for (let i = 0; i * WG_DF <= FMAX; i++) mx = Math.max(mx, db(base.Sss[i]), db(k * k * base.Sbb[i]));
+            const hi = Math.ceil(mx / 10) * 10, lo = hi - 60, y1 = linScale(lo, hi, h1, 4);
+            for (const v of [lo, lo + 20, lo + 40, hi]) { hline(ctx, X0, w - 8, y1(v), c.grid); label(ctx, String(v), X0 - 6, y1(v) + 4, c.ink3, { mono: true, size: 10.5, align: 'right' }); }
+            label(ctx, 'dB', 6, 12, c.ink3, { mono: true, size: 10.5 });
+            const nF = Math.round(FMAX / WG_DF) + 1, sp = new Float64Array(nF), bp = new Float64Array(nF);
+            for (let i = 0; i < nF; i++) { sp[i] = Math.max(lo - 10, db(base.Sss[i])); bp[i] = Math.max(lo - 10, db(k * k * base.Sbb[i])); } // below the axis: clipped, not flattened
+            ctx.save(); ctx.beginPath(); ctx.rect(X0, 0, w - 8 - X0, h1 + 2); ctx.clip();
+            trace(ctx, bp, X0, 4, w - 8 - X0, h1 - 4, lo, hi, c.s2, 2);
+            trace(ctx, sp, X0, 4, w - 8 - X0, h1 - 4, lo, hi, c.sig, 2);
+            ctx.restore();
+            label(ctx, 'power spectra', w - 10, 14, c.ink3, { mono: true, size: 11, align: 'right' });
+            // gain
+            const gy = linScale(-0.25, 1.2, top2 + h2, top2);
+            for (const v of [0, 0.5, 1]) { hline(ctx, X0, w - 8, gy(v), v === 0 ? c.line2 : c.grid); label(ctx, v.toFixed(1), X0 - 6, gy(v) + 4, c.ink3, { mono: true, size: 10.5, align: 'right' }); }
+            label(ctx, 'gain', 6, top2 + 12, c.ink3, { mono: true, size: 10.5 });
+            const gs = H.subarray(0, nF), gl = HL.subarray(0, nF);
+            ctx.save(); ctx.beginPath(); ctx.rect(X0, top2, w - 8 - X0, h2); ctx.clip();
+            if (fir) trace(ctx, gl, X0, gy(1.2), w - 8 - X0, gy(-0.25) - gy(1.2), -0.25, 1.2, c.s3, 1.8);
+            trace(ctx, gs, X0, gy(1.2), w - 8 - X0, gy(-0.25) - gy(1.2), -0.25, 1.2, c.accent, 2.5);
+            ctx.restore();
+            label(ctx, '← eye dominates: gain → 0', x(5.2), gy(0.12), c.ink2, { size: 13 });
+            label(ctx, 'brain dominates: gain ≈ 1, signal passes ↑', w - 10, gy(0.55), c.ink2, { size: 13, align: 'right' });
+            for (const f of [0, 5, 10, 15, 20, 25, 30, 35]) label(ctx, String(f), x(f), h - 6, c.ink3, { mono: true, size: 10.5, align: 'center' });
+            label(ctx, '40 Hz', w - 8, h - 6, c.ink3, { mono: true, size: 10.5, align: 'right' });
+          }} />
+          <CanvasView deps={[c, out, mix, outCol]} label="Recorded trace and denoised output" style={{ flex: '1 1 0' }} draw={(ctx, w, h) => {
+            const N = WFS * 8, rh = h / 2, pad = 20;
+            const rows: [string, [ArrayLike<number>, string, number][]][] = [
+              ['recorded (brain + blink)', [[mix.subarray(0, N), c.ink2, 1.3]]],
+              [fir ? `output of the ${L}-tap filter (violet) vs true brain (teal)` : 'Wiener output (green) vs true brain (teal)', [[base.s.subarray(0, N), c.sig, 1.4], [out.subarray(0, N), outCol, 1.8]]],
+            ];
+            rows.forEach(([nm, ds], i) => {
+              let lo = Infinity, hi = -Infinity; for (const [d] of ds) for (let j = 0; j < d.length; j++) { lo = Math.min(lo, d[j]); hi = Math.max(hi, d[j]); }
+              const m = (hi - lo) * 0.08 || 1, top = i * rh + pad, hh = rh - pad - 4;
+              ds.forEach(([d, col, lw]) => trace(ctx, d, 0, top, w, hh, lo - m, hi + m, col, lw));
+              if (i) hline(ctx, 0, w, i * rh, c.line);
+              label(ctx, nm, 0, i * rh + 13, c.ink3, { mono: true, size: 11 });
+            });
+            label(ctx, '8 s', w - 4, h - 2, c.ink3, { mono: true, size: 10, align: 'right' });
+          }} />
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
+          <div className="stats" style={{ ['--cols' as string]: 2 }}>
+            <Stat v={ccMix.toFixed(3)} l="CC with true brain · recorded" />
+            <Stat v={(fir ? ccL : ccW).toFixed(3)} l={fir ? `CC · ${L}-tap filter` : 'CC · Wiener optimum'} hl />
+          </div>
+          <svg className="chart" viewBox={`0 0 ${CW} ${CH}`} style={{ height: CH }} role="img" aria-label="Correlation with the true brain signal versus filter length">
+            <YAxis y={cy} lo={ccLo} hi={ccHi} x0={44} x1={CW - 14} count={4} fmt={v => v.toFixed(2)} title="CC with true brain" />
+            <XAxis x={cx} ticks={[3, 9, 25, 65, 129, 255]} y0={CH - 40} title="FIR length L (taps, log)" x1={CW - 14} />
+            <line x1={44} x2={CW - 14} y1={cy(ccW)} y2={cy(ccW)} stroke="var(--accent)" strokeWidth={1.5} strokeDasharray="5 4" />
+            <text x={50} y={cy(ccW) - 6} className="lbl-2" style={{ fontSize: 12 }}>Wiener optimum</text>
+            <path d={curve.map((p, i) => `${i ? 'L' : 'M'}${cx(p.l).toFixed(1)} ${cy(p.cc).toFixed(1)}`).join('')} fill="none" stroke="var(--s3)" strokeWidth={2} />
+            {fir && <Dot cx={cx(L)} cy={cy(ccL)} r={7} fill="var(--s3)" />}
+          </svg>
+          {beat < 3 ? (
+            <div className="card" style={{ opacity: fir ? 1 : 0.45, transition: 'opacity .4s' }}>
+              <h4>How many taps?</h4>
+              <p>The gain rises from 10 % to 90 % over <b className="tnum">Δf ≈ {dF.toFixed(1)} Hz</b>, so the filter needs about f<sub>s</sub>/Δf ≈ <b className="tnum">{Math.round(WFS / dF)}</b> taps. Shorter filters cannot follow the transition and leave blink energy behind.</p>
+            </div>
+          ) : (
+            <div className="card fade-in" style={{ borderColor: 'color-mix(in oklab, var(--accent) 55%, transparent)' }}>
+              <h4>From taps to parameters</h4>
+              <p>C = 1 channel, r = 1 source: DoF = rC + r²L = <b className="tnum">{fmtInt(1 + L)}</b>. With an illustrative CNN overhead κ = {KAPPA}: <b className="tnum">≈ {fmtInt(KAPPA * (1 + L))} parameters</b>.</p>
+            </div>
+          )}
+        </div>
+      </div>
     </Fig>
   );
 }

@@ -1,7 +1,7 @@
 import type { SceneDef } from './types';
 import { Cover, Question, Cortex, Dipole, Volume } from '../scenes/origins';
-import { Artifacts, MicroWaveNet, MwnResults } from '../scenes/denoise';
-import { FemtoSweep, Capacity, Fidelity } from '../scenes/capacity';
+import { Artifacts } from '../scenes/denoise';
+import { FemtoSweep, Wiener, Capacity, Fidelity } from '../scenes/capacity';
 import { Mimics, Bonn, Transfer, Leakage } from '../scenes/validity';
 import { Cohort, Pipeline, IcsScene, TwoStage } from '../scenes/clinical';
 import { Confound, Discrimination, Robustness } from '../scenes/evidence';
@@ -19,7 +19,7 @@ export const SCENES: SceneDef[] = [
     title: <>Which parts of a recording can we <em>trust</em>?</>,
     beats: [
       { say: <>A routine scalp EEG is recorded <b>between</b> events. Can it add evidence about <b>a new patient</b> — epilepsy, or one of its mimickers?</>, note: 'Frame the whole seminar around this one question. Stress “new patient”: the unit of decision is a person the model has never seen.' },
-      { say: <>Four accepted studies follow one recording through the pipeline: what <b>contaminates</b> it, how we <b>validate</b> models on it, and what <b>survives</b> across hospitals.</>, note: 'Walk left to right. Two denoising papers (MLSP 2025, ICASSP 2026), the benchmark audit (JNE 2025) and the two-centre biomarker (JNE 2026). Cards are clickable if someone asks to jump.' },
+      { say: <>Three accepted studies follow one recording through the pipeline: what <b>contaminates</b> it, how we <b>validate</b> models on it, and what <b>survives</b> across hospitals.</>, note: 'Walk left to right. The ocular-denoising capacity study (ICASSP 2026), the benchmark audit (JNE 2025) and the two-centre biomarker (JNE 2026). Cards are clickable if someone asks to jump.' },
       { say: <>The common thread is <b>deployability</b>: models small enough to run where EEG is recorded, evaluated the way they would be used.</>, note: 'Define deployable in two senses — compute and evaluation. These two senses return in every chapter.' },
     ],
   },
@@ -61,40 +61,30 @@ export const SCENES: SceneDef[] = [
     beats: [
       { say: <>Start from a known neural trace. Everything else the electrode picks up is contamination.</>, note: 'Teal is the clean neural reference, known because this is a simulation (1/f background with a 10 Hz alpha peak, ~20 µV RMS).' },
       { say: <>A <b>blink</b> adds a large, slow frontal deflection that overlaps delta and theta in frequency.</>, note: 'Ask the audience to predict the blink’s spectrum first. Point to the low-frequency rise in the spectrum.' },
-      { say: <>Jaw tension adds broadband <b>muscle</b> activity; add the heartbeat, an electrode pop and <b>50 Hz</b> mains — in real recordings they co-occur.</>, note: 'EMG spreads from ~20 to 100 Hz, mains is a single line at 50 Hz (India), ECG has a 1.25 Hz rate here. Most published denoisers handle one or two of these; MicroWaveNet targets all five together.' },
-      { say: <>Benchmarks mix at a controlled <b>SNR</b>. MicroWaveNet trained across −3 to +3 dB; at 0 dB the artifact carries as much power as the brain.</>, note: 'Slide the SNR: −3 dB means twice the artifact power of the brain signal. This is how the 1.2 M training pairs were generated from EEGDenoiseNet.' },
+      { say: <>Jaw tension adds broadband <b>muscle</b> activity; add the heartbeat, an electrode pop and <b>50 Hz</b> mains — in real recordings they co-occur.</>, note: 'EMG spreads from ~20 to 100 Hz, mains is a single line at 50 Hz (India), ECG has a 1.25 Hz rate here. Each artifact has its own spectral and spatial signature, so each needs its own assumptions — which is why the next study narrows to one.' },
+      { say: <>The denoising study narrows to <b>ocular</b> artifacts. Benchmarks mix them with clean EEG at a controlled <b>SNR</b>: at −3 dB the blink carries twice the brain’s power.</>, note: 'Slide the SNR. In-domain pairs: EEGDenoiseNet EOG, 30k training / 4k test, SNR −7 to +2 dB. External test: ~5k pairs built from BCI Competition IV 2a, EOG events mixed at −3 to +3 dB. Two facts about ocular artifacts carry the theory later: few sources (low spatial rank) and low frequencies (band-limited).' },
     ],
-    sources: ['mlsp'],
-  },
-  {
-    id: 'microwavenet', chapter: 1, name: 'MicroWaveNet', kicker: 'Artifact removal', venue: 'IEEE MLSP 2025', layout: 'wide', Figure: MicroWaveNet,
-    title: <>MicroWaveNet: separate the <em>scales</em></>,
-    beats: [
-      { say: <>One channel, five artifact types that can co-occur, and a budget of about <b>60,000 parameters</b>.</>, note: 'Constraints first: single channel (wearables, real time), multiple simultaneous artifacts, and an edge-sized parameter budget. 1.1 M of 1.2 M generated pairs used for training; 50,000 held out.' },
-      { say: <>A learnable <b>three-band front-end</b> splits the input into low, mid and high regimes — supervised against a complex-Morlet wavelet transform.</>, note: 'The live panel uses fixed Morlet-shaped filters to show the idea; in the network the depth-wise kernels and centre frequencies are learned. The wavelet tensor is also matched to CWT coefficients with Soft-DTW.' },
-      { say: <>Two encoder–decoder paths with <b>CBAM</b> attention estimate the clean EEG and the artifact separately; skip connections carry detail.</>, note: 'Hover blocks for tensor shapes. The artifact output is a design choice for interpretability: you can inspect what was removed.' },
-      { say: <>Training balances Soft-DTW, MSE and MAE with <b>learned uncertainty weights</b>, plus a wavelet-domain alignment loss.</>, note: 'Soft-DTW tolerates small temporal misalignment; MSE enforces amplitude; MAE is robust to outliers. Kendall & Cipolla log-variance weighting avoids hand-tuning the mix.' },
-    ],
-    sources: ['mlsp'],
-  },
-  {
-    id: 'mwn-results', chapter: 1, name: 'MicroWaveNet results', kicker: 'Artifact removal', venue: 'IEEE MLSP 2025', layout: 'wide', Figure: MwnResults,
-    title: <>Does it <em>generalise</em>?</>,
-    beats: [
-      { say: <>On held-out mixtures, the reconstruction follows the clean target through muscle bursts and slow transients.</>, note: 'Published Fig. 3. Grey = clean target, green = contaminated input, blue = reconstruction. Switch between the two holdout examples.' },
-      { say: <>On ocular-contaminated <b>BCI-IV 2a</b> recordings — a different dataset — correlation falls from <b>0.932</b> to <b>0.656</b>.</>, note: 'Table 2. Every metric degrades under dataset shift (SDR 11.1 → 2.5 dB). Be candid: this gap is the motivation for the next paper.' },
-      { say: <>Against published denoisers on EEGDenoiseNet, accuracy is comparable at a fraction of the size: <b>60k</b> versus 0.8–38 M parameters.</>, note: 'Table 1. Compare only within each SNR protocol. CT-DCENet and FLANet are more accurate but 150–600× larger; DeepSeparator is smaller but much worse.' },
-    ],
-    sources: ['mlsp'],
+    sources: ['icassp'],
   },
   {
     id: 'femto-sweep', chapter: 1, name: 'Capacity sweep', kicker: 'Artifact removal', venue: 'IEEE ICASSP 2026', layout: 'wide', Figure: FemtoSweep,
     title: <>How many parameters are <em>enough</em>?</>,
     beats: [
-      { say: <>Narrow the task to <b>ocular</b> artifacts and train <b>143</b> convolutional denoisers, from 41 to 66,721 parameters. Start with the smallest.</>, note: 'Each dot is one trained model (all 143 rows of the results CSV). x is logarithmic. Ask: where would you stop adding capacity?' },
+      { say: <>For ocular artifacts, train <b>143</b> convolutional denoisers, from 41 to 66,721 parameters. Start with the smallest.</>, note: 'Each dot is one trained model (all 143 rows of the results CSV). x is logarithmic. Ask: where would you stop adding capacity?' },
       { say: <>Accuracy rises quickly, then flattens: beyond roughly <b>2,000 parameters</b> the gains are marginal.</>, note: 'The green step line is the best model within each budget — computed from the data. Hover any dot for depth, width, groups and scale.' },
       { say: <>Under dataset shift, size does not help: on BCI-IV, the 2,561-parameter <b>FemtoEOGClean</b> (CC 0.730) beats the 66,721-parameter model (0.670).</>, note: 'Switch metric to T-RRMSE or SDR if asked; the conclusion holds. FEOGC was chosen for best aggregate rank across both datasets.' },
       { say: <>In-domain it matches the 36k model (CC <b>0.9191</b> vs 0.9192) at one-fourteenth the size — at least 100× smaller than typical published denoisers.</>, note: 'Paper Table 1: differences < 10⁻³ in-domain. Three seeds per model; average run-to-run deviation 0.0007 in CC.' },
+    ],
+    sources: ['icassp'],
+  },
+  {
+    id: 'wiener', chapter: 1, name: 'Wiener filter', kicker: 'Artifact removal', venue: 'IEEE ICASSP 2026', layout: 'wide', Figure: Wiener,
+    title: <>The best <em>linear</em> denoiser</>,
+    beats: [
+      { say: <>For one channel, the mean-squared-error-optimal linear filter is a gain at each frequency: <b>H(f) = S<sub>ss</sub> / (S<sub>ss</sub> + S<sub>uu</sub>)</b>.</>, note: 'Wiener (1949). Orthogonality principle: at the optimum the error is uncorrelated with the data, so H = S_sx / S_xx; with brain s and artifact u uncorrelated, that is S_ss / (S_ss + S_uu) = SNR(f) / (1 + SNR(f)). Optimal among all linear filters, and among all estimators if both are Gaussian. The femtomodels are trained with MSE, the same criterion.' },
+      { say: <>The gain is <b>soft</b>: near one wherever the brain dominates, falling towards zero only where the eye does. Brain activity under the blink is lost even at the optimum.</>, note: 'Preset −7 dB; slide back to +2 dB. Alpha at 10 Hz is untouched. The irreducible error is the brain energy that shares the blink’s band. This is an oracle filter: the spectra come from the known simulated signals, which a network has to learn from data.' },
+      { say: <>A network has to realise it as a <b>finite filter</b>. With L taps the extra error falls fast once L covers the transition: <b>L ≈ f<sub>s</sub> / Δf</b>.</>, note: 'Proposition 2: a continuous gain is uniformly approximable by a finite trigonometric polynomial, i.e. an FIR; L = O(1/Δf) for transition width Δf. The FIR here is the truncated ideal impulse response, which is the least-squares-best L-tap approximation. Drag L from 15 up to ~130.' },
+      { say: <>One channel and one ocular source leave only <b>1 + L</b> degrees of freedom. With L ≈ 128 and a CNN overhead κ ≈ 16, that is about <b>2,000 parameters</b> — where the sweep flattened.</>, note: 'This is the C = 1, r = 1 case of rC + r²L. κ = 16 is an illustrative overhead (grouping, depth, biases), not a fitted value; the paper claims only that P_sat lands in the low thousands. Next scene: the multichannel form.' },
     ],
     sources: ['icassp'],
   },
@@ -103,7 +93,7 @@ export const SCENES: SceneDef[] = [
     title: <>Why a small model <em>suffices</em></>,
     beats: [
       { say: <>Model the recording as clean EEG plus a few ocular sources: <b>x = s + Bu</b>, with u of rank r.</>, note: 'Assumptions: second-order stationary, uncorrelated s and u, invertible S_ss. EOG is spatially low-rank (r ∈ {1, 2}) and band-limited.' },
-      { say: <>The optimal linear denoiser is the identity minus a <b>rank-r correction</b> on the ocular band — a spatial projector plus a short temporal filter.</>, note: 'Woodbury identity on the Wiener filter. Proposition 2: an FIR of L = O(1/Δf) taps approximates it uniformly.' },
+      { say: <>With C channels the same Wiener filter becomes the identity minus a <b>rank-r correction</b> on the ocular band — a spatial projector plus a short temporal filter.</>, note: 'Woodbury identity on H = S_ss (S_ss + B S_uu Bᵀ)⁻¹. Outside the ocular band S_uu → 0 and H → I. When ocular power dominates, H → I − B(BᵀB)⁻¹Bᵀ: projecting out the eye subspace, i.e. classical EOG regression / ICA rejection as a limiting case.' },
       { say: <>That operator needs at most <b>rC + r²L</b> degrees of freedom; with CNN overhead κ, <b>P<sub>sat</sub> = κ(rC + r²L)</b> lands in the low thousands.</>, note: 'Use the sliders. The defaults (r = 1, C = 1, L = 128, κ = 16) are illustrative choices, not fitted values; the paper only claims “low thousands”.' },
       { say: <>Past P<sub>sat</sub>, approximation error is gone and estimation error, growing like √(P/n), dominates — the <b>plateau</b>.</>, note: 'Schematic curves, not fitted. The bound is specific to ocular artifacts; muscle and other artifacts need their own assumptions and measurements.' },
     ],

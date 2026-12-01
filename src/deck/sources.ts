@@ -14,19 +14,6 @@ export const SOURCES: Record<string, Source> = {
       ['Murakami & Okada (2006) · Contributions of principal neocortical neurons to MEG and EEG signals', 'https://doi.org/10.1113/jphysiol.2006.105379'],
     ],
   },
-  mlsp: {
-    short: 'Lahiri et al. · IEEE MLSP 2025',
-    title: 'MicroWaveNet: lightweight CBAM-augmented wavelet-attentive networks for robust EEG denoising',
-    cite: 'J. B. Lahiri, A. Kulkarni, S. Panwar · IEEE MLSP 2025',
-    detail:
-      'About 60k trainable parameters; learnable three-band wavelet front-end supervised against a complex-Morlet CWT; CBAM attention; separate clean-EEG and artifact decoders; uncertainty-weighted Soft-DTW + MSE + MAE loss. ' +
-      'Training: 1.1 M of 1.2 M generated EEGDenoiseNet-derived 2 s pairs at 256 Hz with ocular, muscular, synthetic cardiac, line and electrode noise, SNR uniformly in −3 to +3 dB. ' +
-      'Evaluation: 50,000 held-out pairs and ocular-contaminated BCI Competition IV 2a segments. Table 1 compares against published models; Table 2 reports the holdout and BCI-IV metrics; Fig. 3 shows holdout inference.',
-    links: [
-      ['IEEE MLSP 2025 · doi:10.1109/MLSP62443.2025.11204235', 'https://doi.org/10.1109/MLSP62443.2025.11204235'],
-      ['Code and data · github.com/jeetblahiri/MicroWaveNet', 'https://github.com/jeetblahiri/MicroWaveNet'],
-    ],
-  },
   icassp: {
     short: 'Lahiri et al. · IEEE ICASSP 2026',
     title: 'Femtomodels for EEG artifact removal: a parameter lower-bound for generalisable EOG denoising',

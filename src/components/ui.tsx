@@ -13,7 +13,8 @@ export function readColors(): Colors {
 export function useColors() {
   const theme = useContext(ThemeContext);
   const [c, setC] = useState<Colors>(() => readColors());
-  useLayoutEffect(() => { setC(readColors()); }, [theme]);
+  // Child layout effects run before the App's, so apply the theme attribute here before reading tokens.
+  useLayoutEffect(() => { document.documentElement.dataset.theme = theme; setC(readColors()); }, [theme]);
   return c;
 }
 export const alpha = (hex: string, a: number) => {

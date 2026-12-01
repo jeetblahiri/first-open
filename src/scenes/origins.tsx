@@ -64,7 +64,6 @@ const STAGES = [
   { k: 'Decide', t: 'One person', d: 'Epilepsy or a mimicker?' },
 ];
 const PAPERS = [
-  { stage: 2, id: 'microwavenet', venue: 'IEEE MLSP 2025', t: 'MicroWaveNet', fact: '≈60k parameters · five co-occurring artifact types', chip: '60k params' },
   { stage: 2, id: 'femto-sweep', venue: 'IEEE ICASSP 2026', t: 'Femtomodels', fact: '143 models · plateau near 2k parameters', chip: '2,561 params' },
   { stage: 3, id: 'transfer', venue: 'J. Neural Eng. 2025', t: 'Clinical readiness audit', fact: 'Bonn 94–100 % → 42–53 % on new people', chip: 'patient-wise splits' },
   { stage: 4, id: 'cohort', venue: 'J. Neural Eng. 2026', t: 'Two-centre biomarker', fact: '448 people · AUC 0.725 across hospitals', chip: 'cross-centre test' },
@@ -88,7 +87,7 @@ export function Question({ beat }: SceneProps) {
           </div>
         ))}
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginTop: 18, flex: 1, minHeight: 0, alignContent: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 12, marginTop: 18, flex: '0 0 auto', alignContent: 'start' }}>
         {STAGES.map((_, i) => (
           <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
             {i < 2 && beat >= 1 && <div className="card fade-in" style={{ borderStyle: 'dashed', opacity: 0.8, padding: '10px 12px' }}><h4>Teaching models</h4><p>{i === 0 ? 'fsaverage cortex and a population of current dipoles' : 'Head layers, references and contacts'}</p></div>}
@@ -114,7 +113,7 @@ function JourneyStrip({ beat }: { beat: number }) {
   const fs = 128, n = fs * 8;
   const sig = useMemo(() => { const m = montage({ ...DEFAULT_MONTAGE, seed: 5 }, n, fs); return m[CHANNELS.indexOf('O1')]; }, [n]);
   return (
-    <CanvasView animate deps={[c, beat]} label="One recording flowing through the pipeline" style={{ flex: '0 0 104px' }} draw={(ctx, w, h, t) => {
+    <CanvasView animate deps={[c, beat]} label="One recording flowing through the pipeline" style={{ flex: '1 1 104px', maxHeight: 170, marginTop: 'auto' }} draw={(ctx, w, h, t) => {
       const cols = 5, cw = w / cols, mid = h / 2, off = Math.floor(t * fs * 0.6);
       for (let k = 1; k < cols; k++) vline(ctx, k * cw, 8, h - 8, alpha(c.ink3, 0.2));
       const blinkAt = (x: number) => { const u = (x - 1.45 * cw) / (0.11 * cw); return 140 * Math.exp(-(u * u)); };

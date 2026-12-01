@@ -3,7 +3,7 @@
 **Towards deployable EEG tools for diagnosing epilepsy from its mimickers**
 Jeet Bandhu Lahiri (D23146) · Ph.D. Scholar, School of Computing and Electrical Engineering, IIT Mandi · Supervisor: Dr. Siddharth Panwar
 
-A 24-scene, step-by-step web presentation in which every figure is live: a WebGL cortical surface, a synchronous-dipole simulation, a layered head model, an artifact mixer with live spectra and SNR, the MicroWaveNet architecture, all 143 femtomodels, the capacity bound, the Bonn audit, subject-leakage results, and the 13 Interictal Clinical Signature features computed in the browser from a synthetic 19-channel epoch.
+A 23-scene, step-by-step web presentation in which every figure is live: a WebGL cortical surface, a synchronous-dipole simulation, a layered head model, an artifact mixer with live spectra and SNR, all 143 femtomodels, an oracle Wiener-filter explorer, the capacity bound, the Bonn audit, subject-leakage results, and the 13 Interictal Clinical Signature features computed in the browser from a synthetic 19-channel epoch.
 
 ---
 
@@ -55,8 +55,8 @@ src/
   App.tsx             ← navigation engine (keys, wheel, touch, hash links, overview, themes)
   scenes/             ← the interactive figures, one file per chapter
     origins.tsx         cover, roadmap, cortex, synchrony, volume conduction
-    denoise.tsx         artifact mixer, MicroWaveNet, MicroWaveNet results
-    capacity.tsx        143-model sweep, capacity bound, cost of cleaning
+    denoise.tsx         artifact mixer
+    capacity.tsx        143-model sweep, Wiener-filter explorer, capacity bound, cost of cleaning
     validity.tsx        mimickers, Bonn, Bonn → new cohort, subject leakage
     clinical.tsx        cohort, preprocessing, ICS features, two-stage model
     evidence.tsx        recording-length confound, AUC/ROC, sampling-rate robustness
@@ -75,14 +75,16 @@ Every figure carries a tag saying which it is.
 
 | Shown as | Source |
 |---|---|
-| **Published values** (tables, AUCs, accuracies, CIs, cohort counts) | Typed from the papers: MLSP 2025 Tables 1–2 and Fig. 3; ICASSP 2026 Table 1; JNE 2025 Tables 2–4; JNE 2026 Tables 1–4 and Fig. 1 |
+| **Published values** (tables, AUCs, accuracies, CIs, cohort counts) | Typed from the papers: ICASSP 2026 Table 1; JNE 2025 Tables 2–4; JNE 2026 Tables 1–4 and Fig. 1 |
 | **143-model sweep** | All rows of `FINAL_COMBINED_METRICS_143.csv` (CC, T-RRMSE, SDR for both datasets) |
 | **Effect sizes** (ICS scene) and **AUC vs sampling rate** | Read off the published figures (≈ ±0.01); their means reproduce the published mean \|d\| (0.162 / 0.143) |
 | **ICS feature values** | Computed live with the paper’s equations, on a *synthetic* 19-channel epoch |
 | Cortex | FreeSurfer fsaverage5 pial surface + sulcal depth (Nilearn distribution) |
-| Synchrony, head model, artifact mixer, cost of cleaning, epoch probabilities, length-only AUC, binormal ROC | Teaching simulations, labelled as such on screen |
+| Synchrony, head model, artifact mixer, Wiener-filter explorer, cost of cleaning, epoch probabilities, length-only AUC, binormal ROC | Teaching simulations, labelled as such on screen |
 
-Corrections made relative to the earlier draft: the MicroWaveNet Fig. 3 legend now matches the figure (grey = clean, green = contaminated, blue = reconstruction); the Bonn → external test is described as 400 segments from 5 + 5 people of the 30-person cohort; the three-band front-end is described as learnable and *supervised against* a complex-Morlet CWT.
+Corrections made relative to the earlier draft: the Bonn → external test is described as 400 segments from 5 + 5 people of the 30-person cohort.
+
+Scope: the artifact-removal chapter presents the ICASSP 2026 femtomodel study only. The Wiener-filter scene is a single-channel oracle teaching model of the operator analysed in that paper (Woodbury form, L = O(1/Δf)); its spectra come from the simulated signals, not from the paper's data.
 
 ## Live version and GitHub Pages
 

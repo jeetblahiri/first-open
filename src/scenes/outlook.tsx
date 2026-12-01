@@ -7,7 +7,7 @@ import { Mark } from '../components/Mark';
 const CHECKS: { t: string; d: string; id: string; done: boolean }[] = [
   { t: 'Know what the electrode records', d: 'Volume conduction, reference and contact type shape the trace before any model sees it.', id: 'volume', done: true },
   { t: 'Clean without erasing the brain', d: 'Every filter trades residual artifact against neural distortion; report what was removed.', id: 'fidelity', done: true },
-  { t: 'Size the model to the task', d: '≈60k parameters for five artifact types; ≈2.6k for ocular artifacts alone.', id: 'femto-sweep', done: true },
+  { t: 'Size the model to the task', d: 'For ocular artifacts, ≈2.6k parameters suffice; past ≈2k, extra capacity stops paying — as the Wiener-filter bound predicts.', id: 'femto-sweep', done: true },
   { t: 'Keep each person on one side of the split', d: 'Segment-wise splits inflated accuracy to 96 %; person-wise splits gave 41–53 %.', id: 'leakage', done: true },
   { t: 'Match acquisition across classes', d: 'Bonn’s labels are its recording sites; a valid cohort must compare like with like.', id: 'bonn', done: true },
   { t: 'Test at a centre the model never saw — and hunt confounds', d: 'Recording length inverted transfer (0.360); without it, 0.725 in both directions.', id: 'confound', done: true },
@@ -41,7 +41,6 @@ export function Discussion({ beat }: SceneProps) {
 
 /* ================================================================== thanks */
 const PUBS = [
-  ['IEEE MLSP 2025', 'MicroWaveNet: lightweight CBAM-augmented wavelet-attentive networks for robust EEG denoising', '10.1109/MLSP62443.2025.11204235'],
   ['IEEE ICASSP 2026', 'Femtomodels for EEG artifact removal: a parameter lower-bound for generalisable EOG denoising', '10.1109/ICASSP55912.2026.11462844'],
   ['J. Neural Eng. 2025', 'Evaluating the clinical readiness of artificial intelligence in EEG-based epilepsy diagnosis', '10.1088/1741-2552/ae2714'],
   ['J. Neural Eng. 2026', 'Robust multi-centre interictal EEG biomarker for distinguishing epilepsy from mimickers', '10.1088/1741-2552/ae7906'],
@@ -50,7 +49,7 @@ export function Thanks(_: SceneProps) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 50, height: '100%', alignItems: 'center' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <Mark size={110} />
+        <div><Mark size={110} /></div>
         <h1 style={{ fontSize: 140, lineHeight: 0.86 }}>Thank<br /><em>you.</em></h1>
         <p style={{ fontSize: 30, color: 'var(--ink)', letterSpacing: '-.02em', marginTop: 10 }}>Questions and discussion</p>
         <div style={{ borderLeft: '2px solid var(--accent)', paddingLeft: 18, display: 'grid', gap: 6, fontSize: 16, color: 'var(--ink-2)' }}>
