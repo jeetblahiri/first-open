@@ -1,7 +1,8 @@
-/** IIT Mandi seminar mark: an EEG deflection in a rounded tile. */
-export const Mark = () => (
-  <svg viewBox="0 0 40 40" aria-hidden="true">
-    <rect width="40" height="40" rx="9" fill="var(--accent)" />
-    <path d="M4 21h7l3-7 4 16 5-22 4 15 2-5 2 3h5" fill="none" stroke="var(--accent-ink)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
+import logo from '../assets/logo-iitmandi.jpg';
+
+/** IIT Mandi logo on a white tile (the artwork has a white background). */
+export const Mark = ({ size = 32 }: { size?: number }) => (
+  <span className="logo-tile" style={{ height: size, padding: Math.max(2, size * 0.08) }}>
+    <img src={logo} alt="IIT Mandi" style={{ height: '100%', width: 'auto', display: 'block' }} />
+  </span>
 );

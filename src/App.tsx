@@ -198,7 +198,7 @@ export default function App() {
         <div className="viewport">
           <div className="stage" style={reader ? undefined : { transform: `translate(-50%, -50%) scale(${scale})` }}>
             <header className="topbar">
-              <button type="button" className="brand" onClick={() => go({ i: 0, b: 0 })} title="Back to the title"><Mark />IIT Mandi<small>First Open Seminar</small></button>
+              <button type="button" className="brand" onClick={() => go({ i: 0, b: 0 })} title="Back to the title"><Mark size={38} />IIT Mandi<small>First Open Seminar</small></button>
               <nav className="chapters" aria-label="Chapters">
                 {chapterScenes.map((list, c) => (
                   <button type="button" key={c} className={'chapter-seg' + (scene.chapter === c ? ' on' : '')} style={{ ['--n' as string]: list.length } as CSSProperties}

@@ -15,7 +15,7 @@ export function Cover(_: SceneProps) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '780px 1fr', gap: 40, height: '100%', alignItems: 'center' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 26 }}>
-        <div className="kicker">School of Computing and Electrical Engineering · IIT Mandi</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}><Mark size={92} /><div className="kicker" style={{ margin: 0 }}>School of Computing and Electrical Engineering · IIT Mandi</div></div>
         <h1 style={{ fontSize: 132, lineHeight: 0.86 }}>First Open<br /><em>Seminar</em></h1>
         <p style={{ fontSize: 34, lineHeight: 1.22, letterSpacing: '-.02em', color: 'var(--ink)', maxWidth: 700, marginTop: 8 }}>
           Towards deployable EEG tools for diagnosing epilepsy from its mimickers
@@ -24,7 +24,7 @@ export function Cover(_: SceneProps) {
           <span className="hint">Presented by</span>
           <strong style={{ fontSize: 24, fontWeight: 650 }}>Jeet Bandhu Lahiri <span style={{ color: 'var(--ink-3)', fontWeight: 500, fontSize: 18 }}>· D23146</span></strong>
           <span style={{ color: 'var(--ink-2)', fontSize: 17 }}>Ph.D. Scholar, School of Computing and Electrical Engineering, IIT Mandi</span>
-          <span style={{ color: 'var(--ink-2)', fontSize: 17 }}>Supervisor: Dr. Siddharth Panwar</span>
+          <span style={{ color: 'var(--ink-2)', fontSize: 20, marginTop: 6 }}>Supervisor: <strong style={{ color: 'var(--ink)', fontSize: 24, fontWeight: 700 }}>Dr. Siddharth Panwar</strong></span>
         </div>
         <div style={{ display: 'flex', gap: 14, alignItems: 'center', marginTop: 6 }}>
           <button type="button" className="nav-btn primary" style={{ height: 44, padding: '0 20px', fontSize: 16 }} onClick={() => nav.goTo('question')}>Begin the seminar →</button>
@@ -34,7 +34,7 @@ export function Cover(_: SceneProps) {
       <div style={{ position: 'relative', height: 700, borderRadius: 18, border: '1px solid var(--line)', background: 'color-mix(in oklab, var(--panel) 70%, transparent)', overflow: 'hidden' }}>
         <div style={{ position: 'absolute', top: 14, left: 18, right: 18, display: 'flex', justifyContent: 'space-between', zIndex: 2 }}>
           <span className="fig-tag">19-channel scalp EEG · simulated · 125 Hz</span>
-          <span style={{ width: 28, height: 28 }}><Mark /></span>
+          
         </div>
         <CanvasView animate deps={[c]} label="Animated 19-channel EEG" style={{ position: 'absolute', inset: 0 }} draw={(ctx, w, h, t) => {
           const top = 56, rows = CHANNELS.length, rh = (h - top - 26) / rows, win = fs * 7, off = Math.floor(t * fs * 0.8);

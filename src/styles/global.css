@@ -307,3 +307,5 @@ math[display='block'] { margin: 6px 0; }
 .overlay-chip { position: absolute; z-index: 2; background: color-mix(in oklab, var(--panel) 86%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; }
 /* charts given an explicit height must keep it inside flex columns (labels would otherwise spill) */
 svg.chart[style*='height'] { flex-shrink: 0; }
+.logo-tile { display: inline-flex; align-items: center; background: #fff; border-radius: 8px; flex: none; box-shadow: 0 0 0 1px #0000000f; }
+.brand .logo-tile { margin-right: 2px; }

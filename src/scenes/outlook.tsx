@@ -50,12 +50,12 @@ export function Thanks(_: SceneProps) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 50, height: '100%', alignItems: 'center' }}>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
-        <span style={{ width: 56, height: 56 }}><Mark /></span>
+        <Mark size={110} />
         <h1 style={{ fontSize: 140, lineHeight: 0.86 }}>Thank<br /><em>you.</em></h1>
         <p style={{ fontSize: 30, color: 'var(--ink)', letterSpacing: '-.02em', marginTop: 10 }}>Questions and discussion</p>
         <div style={{ borderLeft: '2px solid var(--accent)', paddingLeft: 18, display: 'grid', gap: 6, fontSize: 16, color: 'var(--ink-2)' }}>
           <span><b style={{ color: 'var(--ink)' }}>Jeet Bandhu Lahiri</b> · Ph.D. Scholar, SCEE, IIT Mandi</span>
-          <span>Supervisor: Dr. Siddharth Panwar</span>
+          <span style={{ fontSize: 19 }}>Supervisor: <strong style={{ color: 'var(--ink)', fontSize: 22, fontWeight: 700 }}>Dr. Siddharth Panwar</strong></span>
           <span>Co-authors: Arvasu Kulkarni · Dr. Puneet Agarwal (Max Super Speciality Hospital, Saket) · Dr. Suman Kushwaha &amp; Dr. Mridula Singh (IHBAS, Delhi)</span>
           <span>With thanks to the patients and clinical teams at IHBAS and MAX.</span>
         </div>
